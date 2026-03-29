@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CAMANAVA GIS – Route Optimizer</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fff;--border:#e2e8f0;--primary:#2d5cf7;--primary-l:#eff6ff;
+  --text:#0f172a;--sub:#64748b;--light:#f8fafc;
+  --caloocan:#ef4444;--malabon:#8b5cf6;--navotas:#3b82f6;--valenzuela:#10b981;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Plus Jakarta Sans',sans-serif;height:100vh;display:flex;background:var(--light);color:var(--text);overflow:hidden;}
+
+/* SIDEBAR */
+.sidebar{width:260px;background:var(--bg);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:1000;padding:18px 14px;flex-shrink:0;overflow-y:auto;}
+.sidebar::-webkit-scrollbar{width:3px;}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:20px;}
+.brand-logo{width:32px;height:32px;border-radius:9px;overflow:hidden;flex-shrink:0;border:1px solid var(--border);}
+.brand-logo img{width:100%;height:100%;object-fit:cover;display:block;}
+.nav-icon-img{width:26px;height:26px;border-radius:7px;overflow:hidden;flex-shrink:0;border:1px solid var(--border);background:var(--light);}
+.nav-icon-img img{width:100%;height:100%;object-fit:cover;display:block;}
+.brand-name{font-weight:800;font-size:16px;letter-spacing:-.4px;line-height:1.1;}
+.brand-sub{font-size:10px;color:var(--sub);}
+
+/* Search bar */
+.search-wrap{position:relative;margin-bottom:16px;}
+.search-input{width:100%;padding:9px 12px 9px 34px;border-radius:9px;border:1px solid var(--border);font-family:inherit;font-size:13px;outline:none;color:var(--text);background:var(--light);transition:border-color .15s;}
+.search-input:focus{border-color:var(--primary);background:#fff;}
+.search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:14px;pointer-events:none;}
+.search-results{position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.1);z-index:2000;display:none;max-height:220px;overflow-y:auto;}
+.search-results::-webkit-scrollbar{width:3px;}
+.search-results::-webkit-scrollbar-thumb{background:var(--border);}
+.sr-item{padding:9px 12px;cursor:pointer;font-size:12px;border-bottom:1px solid var(--border);transition:background .1s;}
+.sr-item:last-child{border-bottom:none;}
+.sr-item:hover{background:var(--light);}
+.sr-name{font-weight:700;color:var(--text);}
+.sr-city{font-size:10px;margin-top:1px;}
+
+.nav-label{font-size:10px;font-weight:800;color:var(--sub);text-transform:uppercase;letter-spacing:.1em;margin:14px 0 7px;}
+.nav-item{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:9px;cursor:pointer;transition:.15s;color:var(--sub);font-size:13px;font-weight:600;margin-bottom:3px;border:1px solid transparent;}
+.nav-item:hover{background:var(--light);color:var(--text);}
+.nav-item.active{background:var(--primary-l);color:var(--primary);border-color:#dbeafe;}
+.nav-icon{font-size:15px;width:17px;text-align:center;}
+.city-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+
+/* FLOAT PANEL */
+.float-panel{position:absolute;top:14px;left:274px;z-index:1000;background:rgba(255,255,255,.97);padding:18px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.1);width:310px;border:1px solid var(--border);backdrop-filter:blur(12px);max-height:calc(100vh - 28px);overflow-y:auto;}
+.float-panel::-webkit-scrollbar{width:3px;}
+.float-panel::-webkit-scrollbar-thumb{background:var(--border);}
+
+.stats-row{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:14px;}
+.stat-box{background:var(--light);border:1px solid var(--border);border-radius:9px;padding:9px;text-align:center;}
+.stat-val{font-size:17px;font-weight:800;color:var(--primary);line-height:1;}
+.stat-lbl{font-size:9px;color:var(--sub);text-transform:uppercase;letter-spacing:.05em;margin-top:2px;}
+
+.algo-tabs{display:flex;gap:4px;margin-bottom:13px;}
+.algo-tab{flex:1;padding:7px 3px;border-radius:7px;border:1px solid var(--border);background:transparent;font-family:inherit;font-size:10px;font-weight:700;cursor:pointer;text-align:center;color:var(--sub);transition:.15s;}
+.algo-tab.active{background:var(--primary-l);border-color:var(--primary);color:var(--primary);}
+
+.field{margin-bottom:11px;}
+.field label{display:block;font-size:11px;font-weight:700;margin-bottom:4px;color:var(--text);text-transform:uppercase;letter-spacing:.04em;}
+select{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--border);background:#fff;font-family:inherit;font-size:12px;outline:none;cursor:pointer;color:var(--text);}
+select:focus{border-color:var(--primary);}
+
+.btn{width:100%;padding:10px;border:none;border-radius:10px;font-family:inherit;font-weight:700;cursor:pointer;transition:.15s;font-size:12px;margin-bottom:5px;display:flex;align-items:center;justify-content:center;gap:5px;}
+.btn:hover{transform:translateY(-1px);filter:brightness(.96);}
+.btn:active{transform:translateY(0);}
+.btn-primary{background:var(--primary);color:#fff;box-shadow:0 4px 14px rgba(45,92,247,.25);}
+.btn-green{background:#10b981;color:#fff;box-shadow:0 4px 14px rgba(16,185,129,.2);}
+.btn-amber{background:#f59e0b;color:#fff;}
+.btn-ghost{background:var(--light);color:var(--sub);border:1px solid var(--border);}
+.btn-loading{opacity:.7;cursor:not-allowed;}
+
+.result-box{margin-top:10px;padding:11px;border-radius:10px;font-size:12px;line-height:1.7;display:none;}
+.result-box.show{display:block;}
+.result-box.blue{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;}
+.result-box.green{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;}
+.result-box.amber{background:#fffbeb;border:1px solid #fde68a;color:#92400e;}
+.result-box.red{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;}
+.result-lbl{font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px;}
+
+.mode-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;margin-bottom:6px;}
+.badge-road{background:#dbeafe;color:#1d4ed8;}
+.badge-graph{background:#fef3c7;color:#92400e;}
+
+#map{flex:1;z-index:1;}
+.leaflet-popup-content-wrapper{border-radius:10px!important;box-shadow:0 4px 20px rgba(0,0,0,.12)!important;border:1px solid var(--border)!important;}
+.leaflet-popup-content{font-family:'Plus Jakarta Sans',sans-serif!important;font-size:13px!important;margin:11px 13px!important;}
+.popup-name{font-weight:800;color:var(--text);margin-bottom:2px;}
+.popup-city{font-size:11px;margin-bottom:1px;}
+.popup-type{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;}
+
+.spinner{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.steps-list{margin-top:8px;max-height:120px;overflow-y:auto;font-size:11px;}
+.steps-list::-webkit-scrollbar{width:3px;}
+.steps-list::-webkit-scrollbar-thumb{background:rgba(0,0,0,.15);}
+.step-item{padding:3px 0;border-bottom:1px solid rgba(0,0,0,.06);color:inherit;opacity:.85;}
+.step-item:last-child{border-bottom:none;}
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="brand">
+    <div class="brand-logo">
+      <img src="logo.png" alt="Logo" onerror="this.parentElement.style.background='#2d5cf7';this.style.display='none'"/>
+    </div>
+    <div><div class="brand-name">CAMANAVA GIS</div><div class="brand-sub">Route Optimizer · Graph Theory</div></div>
+  </div>
+
+  <div class="search-wrap">
+    <span class="search-icon"> 🔍︎</span>
+    <input class="search-input" id="search-input" placeholder="Search locations…" oninput="onSearch(this.value)" onblur="hideSearch()" autocomplete="off"/>
+    <div class="search-results" id="search-results"></div>
+  </div>
+
+  <div class="nav-label">Filter Locations</div>
+  <div class="nav-item active" onclick="filterMarkers('all',this)">
+    <div class="nav-icon-img"><img src="1.png" alt="" onerror="this.style.display='none'"/></div>All Locations
+  </div>
+  <div class="nav-item" onclick="filterMarkers('landmark',this)">
+    <div class="nav-icon-img"><img src="1.png" alt="" onerror="this.style.display='none'"/></div>Historical Sites
+  </div>
+  <div class="nav-item" onclick="filterMarkers('university',this)">
+    <div class="nav-icon-img"><img src="1.png" alt="" onerror="this.style.display='none'"/></div>AU Campuses
+  </div>
+  <div class="nav-item" onclick="filterMarkers('food',this)">
+    <div class="nav-icon-img"><img src="1.png" alt="" onerror="this.style.display='none'"/></div>Food & Dining
+  </div>
+  <div class="nav-item" onclick="filterMarkers('gov',this)">
+    <div class="nav-icon-img"><img src="1.png" alt="" onerror="this.style.display='none'"/></div>Government
+  </div>
+  <div class="nav-item" onclick="filterMarkers('transport',this)">
+    <div class="nav-icon-img"><img src="1.png" alt="" onerror="this.style.display='none'"/></div>Hubs and Others
+  </div>
+
+  <div class="nav-label">Focus City</div>
+  <div class="nav-item" onclick="focusCity('Caloocan')"><div class="city-dot" style="background:var(--caloocan)"></div>Caloocan City</div>
+  <div class="nav-item" onclick="focusCity('Malabon')"><div class="city-dot" style="background:var(--malabon)"></div>Malabon City</div>
+  <div class="nav-item" onclick="focusCity('Navotas')"><div class="city-dot" style="background:var(--navotas)"></div>Navotas City</div>
+  <div class="nav-item" onclick="focusCity('Valenzuela')"><div class="city-dot" style="background:var(--valenzuela)"></div>Valenzuela City</div>
+</div>
+
+<div class="float-panel">
+  <div class="stats-row">
+    <div class="stat-box"><div class="stat-val" id="s-nodes">54</div><div class="stat-lbl">Nodes</div></div>
+    <div class="stat-box"><div class="stat-val" id="s-edges">—</div><div class="stat-lbl">Edges</div></div>
+    <div class="stat-box"><div class="stat-val" id="s-dist">—</div><div class="stat-lbl">Road km</div></div>
+    <div class="stat-box"><div class="stat-val" id="s-mst">—</div><div class="stat-lbl">MST km</div></div>
+  </div>
+
+  <div class="algo-tabs">
+    <button class="algo-tab active" onclick="switchAlgo('dijkstra',this)">Dijkstra</button>
+    <button class="algo-tab" onclick="switchAlgo('mst',this)">MST</button>
+    <button class="algo-tab" onclick="switchAlgo('bfs',this)">BFS</button>
+  </div>
+
+  <div id="algo-dijkstra">
+    <div class="field"><label>Start</label><select id="start-node"></select></div>
+    <div class="field"><label>End</label><select id="end-node"></select></div>
+    <button class="btn btn-primary" id="btn-dijkstra" onclick="runDijkstra()">▶ Find Shortest Path</button>
+    <div style="font-size:10px;color:var(--sub);margin-bottom:4px;line-height:1.6;">
+       <b>🔵 Real road route via OSRM</b> · <b>🟠 Graph path via Dijkstra</b>
+    </div>
+    <div class="result-box blue" id="res-dijkstra"></div>
+  </div>
+
+  <div id="algo-mst" style="display:none;">
+    <div style="font-size:12px;color:var(--sub);margin-bottom:11px;line-height:1.7;">Kruskal's algorithm — finds the minimum infrastructure backbone.</div>
+    <button class="btn btn-green" onclick="runMST()">◆ Compute MST (Kruskal's)</button>
+    <div class="result-box green" id="res-mst"></div>
+  </div>
+
+  <div id="algo-bfs" style="display:none;">
+    <div class="field"><label>Source Node</label><select id="bfs-node"></select></div>
+    <button class="btn btn-amber" onclick="runBFS()">⟳ BFS All Reachable Routes</button>
+    <div class="result-box amber" id="res-bfs"></div>
+  </div>
+
+  <button class="btn btn-ghost" style="margin-top:6px;" onclick="clearAll()">✕ Clear All Overlays</button>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// NODES
+const nodes = [
+  { id:0,  name:"Navotas Fish Port Complex",    city:"Navotas",    type:"landmark",  lat:14.6421, lng:120.9507 },
+  { id:1,  name:"Navotas City Hall",            city:"Navotas",    type:"gov",       lat:14.6581, lng:120.9482 },
+  { id:2,  name:"Navotas Centennial Park",      city:"Navotas",    type:"landmark",  lat:14.6507, lng:120.9479 },
+  { id:3,  name:"Jollibee SRS Northbay",        city:"Navotas",    type:"food",      lat:14.6449, lng:120.9539 },
+  { id:4,  name:"Mercury Drug Navotas Agora",   city:"Navotas",    type:"food",      lat:14.6442, lng:120.9542 },
+  { id:5,  name:"Malabon City Hall",            city:"Malabon",    type:"gov",       lat:14.6578, lng:120.9516 },
+  { id:6,  name:"San Bartolome Parish Church",  city:"Malabon",    type:"landmark",  lat:14.6589, lng:120.9514 },
+  { id:7,  name:"Malabon Zoo & Aquarium",       city:"Malabon",    type:"landmark",  lat:14.6636, lng:120.9837 },
+  { id:8,  name:"AU – Jose Rizal Campus",       city:"Malabon",    type:"university",lat:14.6705, lng:120.9497 },
+  { id:9,  name:"AU – Elisa Esguerra Campus",   city:"Malabon",    type:"university",lat:14.6763, lng:120.9449 },
+  { id:10, name:"Jollibee Fisher Mall",         city:"Malabon",    type:"food",      lat:14.6565, lng:120.9593 },
+  { id:11, name:"Jollibee Malabon Bayan",       city:"Malabon",    type:"food",      lat:14.6584, lng:120.9525 },
+  { id:12, name:"Jollibee Concepcion",          city:"Malabon",    type:"food",      lat:14.6697, lng:120.9472 },
+  { id:13, name:"Jollibee Potrero",             city:"Malabon",    type:"food",      lat:14.6639, lng:120.9841 },
+  { id:14, name:"Starbucks Fisher Mall",        city:"Malabon",    type:"food",      lat:14.6564, lng:120.9598 },
+  { id:15, name:"Conti's Fisher Mall",          city:"Malabon",    type:"food",      lat:14.6562, lng:120.9590 },
+  { id:16, name:"Heritage Houses Malabon",      city:"Malabon",    type:"landmark",  lat:14.6679, lng:120.9479 },
+  { id:17, name:"Malabon Public Market",        city:"Malabon",    type:"transport", lat:14.6569, lng:120.9514 },
+  { id:18, name:"Bonifacio Monument",           city:"Caloocan",   type:"landmark",  lat:14.6569, lng:120.9842 },
+  { id:19, name:"San Roque Cathedral Parish",   city:"Caloocan",   type:"landmark",  lat:14.6518, lng:120.9731 },
+  { id:20, name:"Caloocan City Hall",           city:"Caloocan",   type:"gov",       lat:14.6492, lng:120.9908 },
+  { id:21, name:"SM City Grand Central",        city:"Caloocan",   type:"transport", lat:14.6552, lng:120.9844 },
+  { id:22, name:"Jollibee Araneta Square Mall", city:"Caloocan",   type:"food",      lat:14.6576, lng:120.9843 },
+  { id:23, name:"Jollibee 5th Ave LRT",         city:"Caloocan",   type:"food",      lat:14.6441, lng:120.9842 },
+  { id:24, name:"Jollibee 9th Avenue",          city:"Caloocan",   type:"food",      lat:14.6503, lng:120.9840 },
+  { id:25, name:"Jollibee Sangandaan",          city:"Caloocan",   type:"food",      lat:14.6579, lng:120.9720 },
+  { id:26, name:"Jollibee SM Grand Central",    city:"Caloocan",   type:"food",      lat:14.6551, lng:120.9848 },
+  { id:27, name:"Jollibee N. Caloocan Boundary",city:"Caloocan",   type:"food",      lat:14.7695, lng:121.0822 },
+  { id:28, name:"Jollibee Bagumbong",           city:"Caloocan",   type:"food",      lat:14.7526, lng:121.0166 },
+  { id:29, name:"Starbucks SM Grand Central",   city:"Caloocan",   type:"food",      lat:14.6553, lng:120.9849 },
+  { id:30, name:"Starbucks 9th St City Hall",   city:"Caloocan",   type:"food",      lat:14.6495, lng:120.9912 },
+  { id:31, name:"KFC SM Grand Central",         city:"Caloocan",   type:"food",      lat:14.6554, lng:120.9849 },
+  { id:32, name:"Conti's SM Grand Central",     city:"Caloocan",   type:"food",      lat:14.6550, lng:120.9849 },
+  { id:33, name:"Conti's SM Caloocan Deparo",   city:"Caloocan",   type:"food",      lat:14.7551, lng:121.0272 },
+  { id:34, name:"Thai To Taoist Temple",        city:"Caloocan",   type:"landmark",  lat:14.6459, lng:120.9850 },
+  { id:35, name:"Gubat sa Ciudad",              city:"Caloocan",   type:"landmark",  lat:14.7592, lng:121.0183 },
+  { id:36, name:"Bagong Barrio",                city:"Caloocan",   type:"transport", lat:14.6619, lng:120.9953 },
+  { id:37, name:"Valenzuela City Hall",         city:"Valenzuela", type:"gov",       lat:14.6918, lng:120.9698 },
+  { id:38, name:"SM City Valenzuela",           city:"Valenzuela", type:"transport", lat:14.6856, lng:120.9773 },
+  { id:39, name:"Valenzuela People's Park",     city:"Valenzuela", type:"landmark",  lat:14.6922, lng:120.9702 },
+  { id:40, name:"Museo Valenzuela",             city:"Valenzuela", type:"landmark",  lat:14.6819, lng:120.9803 },
+  { id:41, name:"Arkong Bato",                  city:"Valenzuela", type:"landmark",  lat:14.6953, lng:120.9541 },
+  { id:42, name:"Museo ni Dr. Pio Valenzuela",  city:"Valenzuela", type:"landmark",  lat:14.7089, lng:120.9464 },
+  { id:43, name:"Jollibee Valenzuela Town Ctr", city:"Valenzuela", type:"food",      lat:14.6924, lng:120.9700 },
+  { id:44, name:"Starbucks SM Valenzuela",      city:"Valenzuela", type:"food",      lat:14.6861, lng:120.9767 },
+  { id:45, name:"Puregold Paso De Blas",        city:"Valenzuela", type:"food",      lat:14.7085, lng:120.9936 },
+  { id:46, name:"Starbucks MacArthur Highway",  city:"Valenzuela", type:"food",      lat:14.6925, lng:120.9682 },
+  { id:47, name:"Jollibee SM Valenzuela",       city:"Valenzuela", type:"food",      lat:14.6862, lng:120.9763 },
+  { id:48, name:"Jollibee Paso de Blas",        city:"Valenzuela", type:"food",      lat:14.7093, lng:120.9937 },
+  { id:49, name:"Jollibee Dalandanan",          city:"Valenzuela", type:"food",      lat:14.7090, lng:120.9597 },
+  { id:50, name:"Jollibee Karuhatan",           city:"Valenzuela", type:"food",      lat:14.6896, lng:120.9739 },
+  { id:51, name:"Conti's Town Center",          city:"Valenzuela", type:"food",      lat:14.6924, lng:120.9695 },
+  { id:52, name:"Puregold Jr. Valenzuela",      city:"Valenzuela", type:"transport", lat:14.6909, lng:120.9634 },
+  { id:53, name:"One Mall Valenzuela",          city:"Valenzuela", type:"transport", lat:14.6875, lng:121.0002 },
+];
+
+function haversine(a,b){
+  const R=6371,dLat=(b.lat-a.lat)*Math.PI/180,dLng=(b.lng-a.lng)*Math.PI/180;
+  const h=Math.sin(dLat/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R*2*Math.asin(Math.sqrt(h));
+}
+const THRESHOLD=2.5;
+const edges=[];
+for(let i=0;i<nodes.length;i++)
+  for(let j=i+1;j<nodes.length;j++){
+    const d=haversine(nodes[i],nodes[j]);
+    if(d<=THRESHOLD) edges.push({u:nodes[i].id,v:nodes[j].id,w:+d.toFixed(3)});
+  }
+
+const cityColor={Navotas:'#3b82f6',Malabon:'#8b5cf6',Caloocan:'#ef4444',Valenzuela:'#10b981'};
+const typeIcon={landmark:'🏛️',university:'🎓',food:'🍔',gov:'🏛',transport:'🚉'};
+
+const map=L.map('map',{zoomControl:false}).setView([14.672,120.968],13);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri',maxZoom:19}).addTo(map);
+L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{attribution:'',maxZoom:19,opacity:.9}).addTo(map);
+L.control.zoom({position:'bottomright'}).addTo(map);
+
+const markerMap={};
+let overlayLayers=[];
+let osrmLayer=null;
+
+nodes.forEach(n=>{
+  const col=cityColor[n.city];
+  const icon=L.divIcon({
+    className:'',
+    html:`<div style="width:24px;height:24px;border-radius:50%;background:${col};border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:11px;cursor:pointer;">${typeIcon[n.type]||'📍'}</div>`,
+    iconSize:[24,24],iconAnchor:[12,12]
+  });
+  const m=L.marker([n.lat,n.lng],{icon}).addTo(map)
+    .bindPopup(`<div class="popup-name">${n.name}</div>
+      <div class="popup-city" style="color:${col};font-weight:700">${n.city}</div>
+      <div class="popup-type" style="color:${col}">${n.type}</div>`);
+  m.nodeType=n.type;
+  markerMap[n.id]=m;
+});
+
+function populateSelects(){
+  const cities=['Caloocan','Malabon','Navotas','Valenzuela'];
+  ['start-node','end-node','bfs-node'].forEach(id=>{
+    const sel=document.getElementById(id); sel.innerHTML='';
+    cities.forEach(c=>{
+      const grp=document.createElement('optgroup'); grp.label=c;
+      nodes.filter(n=>n.city===c).forEach(n=>{
+        const o=document.createElement('option'); o.value=n.id; o.textContent=n.name; grp.appendChild(o);
+      });
+      sel.appendChild(grp);
+    });
+  });
+  document.getElementById('end-node').value=37;
+  document.getElementById('s-nodes').textContent=nodes.length;
+  document.getElementById('s-edges').textContent=edges.length;
+}
+
+function onSearch(val){
+  const box=document.getElementById('search-results');
+  if(!val.trim()){box.style.display='none';return;}
+  const q=val.toLowerCase();
+  const hits=nodes.filter(n=>n.name.toLowerCase().includes(q)||n.city.toLowerCase().includes(q)).slice(0,8);
+  if(!hits.length){box.style.display='none';return;}
+  box.innerHTML=hits.map(n=>`
+    <div class="sr-item" onmousedown="selectSearchResult(${n.id})">
+      <div class="sr-name">${n.name}</div>
+      <div class="sr-city" style="color:${cityColor[n.city]};font-weight:600">${n.city}</div>
+    </div>`).join('');
+  box.style.display='block';
+}
+
+function selectSearchResult(id){
+  const n=nodes[id];
+  map.flyTo([n.lat,n.lng],16,{duration:1.2});
+  setTimeout(()=>markerMap[id].openPopup(),1300);
+  document.getElementById('search-input').value=n.name;
+  document.getElementById('search-results').style.display='none';
+}
+
+function hideSearch(){
+  setTimeout(()=>document.getElementById('search-results').style.display='none',200);
+}
+
+function buildAdj(){
+  const a={}; nodes.forEach(n=>a[n.id]=[]);
+  edges.forEach(e=>{a[e.u].push({v:e.v,w:e.w});a[e.v].push({v:e.u,w:e.w});});
+  return a;
+}
+
+function dijkstraAlgo(src,dst){
+  const dist={},prev={},vis=new Set(),adj=buildAdj();
+  nodes.forEach(n=>{dist[n.id]=Infinity;prev[n.id]=-1;});
+  dist[src]=0;
+  for(let i=0;i<nodes.length;i++){
+    let u=-1;
+    nodes.forEach(n=>{if(!vis.has(n.id)&&(u===-1||dist[n.id]<dist[u]))u=n.id;});
+    if(u===-1||dist[u]===Infinity)break;
+    vis.add(u);
+    (adj[u]||[]).forEach(({v,w})=>{if(dist[u]+w<dist[v]){dist[v]=dist[u]+w;prev[v]=u;}});
+  }
+  const path=[];
+  for(let at=dst;at!==-1;at=prev[at]){path.unshift(at);if(at===src)break;}
+  if(path[0]!==src)return null;
+  return{path,dist:dist[dst]};
+}
+
+function kruskal(){
+  const sorted=[...edges].sort((a,b)=>a.w-b.w);
+  const par={},rnk={};
+  nodes.forEach(n=>{par[n.id]=n.id;rnk[n.id]=0;});
+  function find(x){return par[x]===x?x:par[x]=find(par[x]);}
+  function union(a,b){const ra=find(a),rb=find(b);if(ra===rb)return false;if(rnk[ra]<rnk[rb])par[ra]=rb;else if(rnk[ra]>rnk[rb])par[rb]=ra;else{par[rb]=ra;rnk[ra]++;}return true;}
+  const mst=[];
+  sorted.forEach(e=>{if(union(e.u,e.v))mst.push(e);});
+  return mst;
+}
+
+function clearOverlays(){
+  overlayLayers.forEach(l=>map.removeLayer(l));
+  overlayLayers=[];
+  if(osrmLayer){map.removeLayer(osrmLayer);osrmLayer=null;}
+}
+
+function drawLine(n1,n2,color,weight,dash,opacity=.85){
+  const opts={color,weight,opacity};
+  if(dash)opts.dashArray=dash;
+  const l=L.polyline([[n1.lat,n1.lng],[n2.lat,n2.lng]],opts).addTo(map);
+  overlayLayers.push(l);
+}
+
+function drawNodeRing(n,color,radius=16){
+  const c=L.circleMarker([n.lat,n.lng],{radius,fillColor:color,color:'#fff',weight:2.5,fillOpacity:.3}).addTo(map);
+  overlayLayers.push(c);
+}
+
+async function fetchOSRM(srcNode,dstNode){
+  const url=`https://router.project-osrm.org/route/v1/driving/${srcNode.lng},${srcNode.lat};${dstNode.lng},${dstNode.lat}?overview=full&geometries=geojson&steps=true`;
+  try{
+    const resp=await fetch(url);
+    if(!resp.ok)return null;
+    const data=await resp.json();
+    return data.code!=='Ok'||!data.routes?.length?null:data.routes[0];
+  }catch(e){return null;}
+}
+
+function drawOSRMRoute(geometry){
+  if(osrmLayer){map.removeLayer(osrmLayer);osrmLayer=null;}
+  const shadow=L.geoJSON(geometry,{style:{color:'#1d4ed8',weight:10,opacity:.2}}).addTo(map);
+  const line=L.geoJSON(geometry,{style:{color:'#3b82f6',weight:5,opacity:.95}}).addTo(map);
+  osrmLayer=L.layerGroup([shadow,line]).addTo(map);
+}
+
+// ==========================================
+// RUN DIJKSTRA (UPDATED COMPUTING SYSTEM)
+// ==========================================
+async function runDijkstra(){
+  clearOverlays();
+  const src=+document.getElementById('start-node').value;
+  const dst=+document.getElementById('end-node').value;
+  if(src===dst){showResult('res-dijkstra','red','Error','Start and end must be different.');return;}
+
+  const btn=document.getElementById('btn-dijkstra');
+  btn.innerHTML='<span class="spinner"></span> Calculating…';
+  btn.classList.add('btn-loading');
+
+  const res=dijkstraAlgo(src,dst);
+  if(!res){
+    btn.innerHTML='▶ Find Shortest Path'; btn.classList.remove('btn-loading');
+    showResult('res-dijkstra','red','No Path','No graph connection found.');
+    return;
+  }
+  const{path,dist}=res;
+
+  edges.forEach(e=>drawLine(nodes[e.u],nodes[e.v],'rgba(255,255,255,0.12)',1.2));
+  for(let i=0;i<path.length-1;i++) drawLine(nodes[path[i]],nodes[path[i+1]],'#f59e0b',4.5);
+  path.forEach((id,i)=>{
+    const col=i===0?'#22c55e':i===path.length-1?'#ef4444':'#f59e0b';
+    drawNodeRing(nodes[id],col,14);
+  });
+
+  const osrmRoute=await fetchOSRM(nodes[src],nodes[dst]);
+  btn.innerHTML='▶ Find Shortest Path'; btn.classList.remove('btn-loading');
+
+  let roadKm=0, estTime='—', stepsHtml='';
+  if(osrmRoute){
+    roadKm=(osrmRoute.distance/1000).toFixed(2);
+    // Applying rule: 3.5 mins per 1 kilometer
+    estTime=(parseFloat(roadKm)*3.5).toFixed(1);
+    drawOSRMRoute(osrmRoute.geometry);
+    const steps=osrmRoute.legs[0]?.steps||[];
+    const topSteps=steps.filter(s=>s.maneuver?.instruction||s.name).slice(0,6);
+    if(topSteps.length) stepsHtml=`<div class="steps-list">${topSteps.map(s=>`<div class="step-item">↪ ${s.name||'Unnamed road'}</div>`).join('')}</div>`;
+  }
+
+  const bounds=[[nodes[src].lat,nodes[src].lng],[nodes[dst].lat,nodes[dst].lng]];
+  path.forEach(id=>bounds.push([nodes[id].lat,nodes[id].lng]));
+  map.fitBounds(bounds,{padding:[70,70]});
+
+  document.getElementById('s-dist').textContent=roadKm||dist.toFixed(1);
+  showResult('res-dijkstra','blue','Route Found',`
+    <div class="mode-badge badge-road">🔵 Real Road</div>
+    <div class="mode-badge badge-graph">🟠 Graph Path</div>
+    <div style="margin-top:6px; border-top:1px solid #bfdbfe; padding-top:8px;">
+      <b>Road Distance:</b> ${roadKm} km<br>
+      <b>Estimated Travel Time:</b> ${estTime} mins<br>
+      <div style="margin-top:8px; font-size:11px; opacity:0.9;">
+        <b>Graph Hops:</b> ${path.map(id=>nodes[id].name).join(' → ')}<br>
+        <b>Graph Distance:</b> ${dist.toFixed(2)} km (straight-line)
+      </div>
+    </div>
+    ${stepsHtml}
+  `);
+}
+
+function runMST(){
+  clearOverlays();
+  const mst=kruskal();
+  const total=mst.reduce((a,e)=>a+e.w,0);
+  edges.forEach(e=>drawLine(nodes[e.u],nodes[e.v],'rgba(255,255,255,0.08)',1));
+  mst.forEach(e=>drawLine(nodes[e.u],nodes[e.v],'#10b981',3.5,'6 4'));
+  document.getElementById('s-mst').textContent=total.toFixed(1);
+  showResult('res-mst','green','Kruskal\'s MST',`<b>${mst.length} edges</b> connecting nodes<br>Total MST weight: <b>${total.toFixed(2)} km</b>`);
+}
+
+function runBFS(){
+  clearOverlays();
+  const src=+document.getElementById('bfs-node').value;
+  const adj=buildAdj(),vis=new Set(),q=[src],routes=[];
+  vis.add(src);
+  while(q.length){
+    const u=q.shift();
+    (adj[u]||[]).forEach(({v})=>{if(!vis.has(v)){vis.add(v);q.push(v);routes.push({from:u,to:v});}});
+  }
+  routes.forEach(r=>drawLine(nodes[r.from],nodes[r.to],'#f59e0b',2,'4 3'));
+  drawNodeRing(nodes[src],'#f59e0b',18);
+  showResult('res-bfs','amber','BFS Traversal',`Reached: <b>${vis.size}/${nodes.length}</b> locations`);
+}
+
+function showResult(id,cls,label,html){
+  const el=document.getElementById(id);
+  el.className=`result-box ${cls} show`;
+  el.innerHTML=`<div class="result-lbl">${label}</div>${html}`;
+}
+
+function clearAll(){
+  clearOverlays();
+  ['res-dijkstra','res-mst','res-bfs'].forEach(id=>{
+    const el=document.getElementById(id); el.className='result-box'; el.innerHTML='';
+  });
+  document.getElementById('s-dist').textContent='—';
+  document.getElementById('s-mst').textContent='—';
+}
+
+function switchAlgo(algo,btn){
+  document.querySelectorAll('.algo-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  ['dijkstra','mst','bfs'].forEach(a=>document.getElementById('algo-'+a).style.display=a===algo?'block':'none');
+}
+
+function filterMarkers(type,el){
+  document.querySelectorAll('.nav-item').forEach(i=>i.classList.remove('active'));
+  el.classList.add('active');
+  nodes.forEach(n=>{
+    const m=markerMap[n.id];
+    (type==='all'||n.type===type)?map.addLayer(m):map.removeLayer(m);
+  });
+}
+
+function focusCity(city){
+  const cn=nodes.filter(n=>n.city===city);
+  if(cn.length) map.fitBounds(cn.map(n=>[n.lat,n.lng]),{padding:[50,50]});
+}
+
+populateSelects();
+</script>
+</body>
+</html>
